@@ -20,7 +20,7 @@ Fonte única do andamento do painel administrativo. Atualizado ao fim de cada ca
 
 | Card | Escopo | Status |
 | --- | --- | --- |
-| **ADM-000** | Base do painel (Nuxt 4 estático, `@nuxt/ui`, tokens `+SERVE`, `contract:types`, `useAdminApi`, `useAdminSession`, Vitest + Playwright) | 🟣 Em QA |
+| **ADM-000** | Base do painel (Nuxt 4 estático, `@nuxt/ui`, tokens `+SERVE`, `contract:types`, `useAdminApi`, `useAdminSession`, Vitest + Playwright) | ✅ Pronto (PR #1) |
 | **ADM-001** | Login de admin (contas separadas, sessão 8h, `/login`) | ⬜ A fazer |
 | **ADM-002** | Lista de profissões | ⬜ A fazer |
 | **ADM-003** | Criar, editar, congelar e apagar profissão | ⬜ A fazer |
@@ -68,7 +68,7 @@ Extraído de `serve-mobile-app/lib/core/theme/app_colors.dart` e `app_theme.dart
 ### ADM-000 — Base do painel
 **Tipo:** chore/feat · **Tamanho:** M
 **Objetivo:** estruturar `serve-admin-web` em Nuxt 4 estático (`ssr: false`), `@nuxt/ui`, tokens `+SERVE`, `contract:types`, `useAdminApi`, `useAdminSession`, formatadores em centavos/Boa Vista, tela de exemplo testada com Vitest e Playwright e `npm run check`.
-**Status:** 🟣 Em QA
+**Status:** ✅ Pronto (PR #1)
 
 ### ADM-001 — Login de admin
 **Tipo:** feat · **Tamanho:** P
