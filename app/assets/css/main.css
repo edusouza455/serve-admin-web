@@ -1,0 +1,81 @@
+@import "tailwindcss";
+@import "@nuxt/ui";
+
+@theme static {
+  --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* +SERVE Primary Neon (#D4FF24) & Light Contrast Olive (#4D6B00) */
+  --color-serve-neon-50: #F8FFE0;
+  --color-serve-neon-100: #F0FFC2;
+  --color-serve-neon-200: #E3FF85;
+  --color-serve-neon-300: #DCFF52;
+  --color-serve-neon-400: #D4FF24;
+  --color-serve-neon-500: #D4FF24;
+  --color-serve-neon-600: #99BF00;
+  --color-serve-neon-700: #4D6B00;
+  --color-serve-neon-800: #3A5200;
+  --color-serve-neon-900: #283800;
+  --color-serve-neon-950: #172100;
+
+  /* +SERVE Secondary Blue (#1558C9) */
+  --color-serve-blue-50: #EEF4FF;
+  --color-serve-blue-100: #D9E6FF;
+  --color-serve-blue-200: #B3CCFF;
+  --color-serve-blue-300: #80A9FF;
+  --color-serve-blue-400: #467FE8;
+  --color-serve-blue-500: #1558C9;
+  --color-serve-blue-600: #1147A3;
+  --color-serve-blue-700: #0D3880;
+  --color-serve-blue-800: #09285C;
+  --color-serve-blue-900: #061A3D;
+  --color-serve-blue-950: #030E21;
+}
+
+@layer theme {
+  :root,
+  .light {
+    --ui-bg: #F7F8FA;
+    --ui-bg-muted: #FFFFFF;
+    --ui-bg-elevated: #EDF0F4;
+    --ui-bg-accented: #E2E8F0;
+
+    --ui-border: #E2E8F0;
+    --ui-border-muted: #EDF0F4;
+    --ui-border-accented: #CBD5E1;
+
+    --ui-text: #0B0E14;
+    --ui-text-highlighted: #0B0E14;
+    --ui-text-muted: #4A5568;
+    --ui-text-dimmed: #5A6474;
+
+    --ui-primary: #4D6B00;
+    --ui-secondary: #1558C9;
+  }
+
+  .dark {
+    --ui-bg: #030407;
+    --ui-bg-muted: #0B0E14;
+    --ui-bg-elevated: #111723;
+    --ui-bg-accented: #1A202C;
+
+    --ui-border: #1A202C;
+    --ui-border-muted: #111723;
+    --ui-border-accented: #2D3748;
+
+    --ui-text: #F7F8FA;
+    --ui-text-highlighted: #F7F8FA;
+    --ui-text-muted: #A0AEC0;
+    --ui-text-dimmed: #8A96A8;
+
+    --ui-primary: #D4FF24;
+    --ui-secondary: #1558C9;
+  }
+}
+
+body {
+  font-family: var(--font-sans);
+  background-color: var(--ui-bg);
+  color: var(--ui-text);
+  -webkit-font-smoothing: antialiased;
+}
