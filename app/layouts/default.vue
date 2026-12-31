@@ -1,5 +1,8 @@
 <script setup lang="ts">
+import { useAdminSession } from '~/composables/useAdminSession'
+
 const route = useRoute()
+const { user, clearSession } = useAdminSession()
 
 const navItems = [
   { label: 'Visão geral', to: '/', icon: 'i-lucide-layout-grid' },
@@ -15,6 +18,12 @@ function isActive(to: string) {
     return route.path === '/'
   }
   return route.path.startsWith(to)
+}
+
+async function handleLogout() {
+  clearSession()
+  mobileMenuOpen.value = false
+  await navigateTo('/login')
 }
 </script>
 
@@ -50,9 +59,34 @@ function isActive(to: string) {
         </NuxtLink>
       </nav>
 
-      <div class="p-3 border-t border-default flex items-center justify-between text-xs text-dimmed">
-        <span>Fuso: Boa Vista</span>
-        <UColorModeButton size="xs" />
+      <div class="p-3 border-t border-default space-y-3">
+        <div
+          v-if="user"
+          class="px-1 flex items-center justify-between gap-2"
+        >
+          <div class="min-w-0">
+            <p class="text-xs font-medium text-highlighted truncate">
+              {{ user.name }}
+            </p>
+            <p class="text-[11px] text-dimmed truncate">
+              {{ user.email }}
+            </p>
+          </div>
+          <UButton
+            size="xs"
+            color="neutral"
+            variant="ghost"
+            icon="i-lucide-log-out"
+            aria-label="Sair"
+            data-testid="logout-button"
+            @click="handleLogout"
+          />
+        </div>
+
+        <div class="px-1 flex items-center justify-between text-xs text-dimmed">
+          <span>Fuso: Boa Vista</span>
+          <UColorModeButton size="xs" />
+        </div>
       </div>
     </aside>
 
@@ -95,6 +129,22 @@ function isActive(to: string) {
           />
           <span>{{ item.label }}</span>
         </NuxtLink>
+
+        <div
+          v-if="user"
+          class="pt-2 mt-2 border-t border-default flex items-center justify-between px-3 py-1"
+        >
+          <span class="text-xs text-muted truncate">{{ user.name }}</span>
+          <UButton
+            size="xs"
+            color="neutral"
+            variant="ghost"
+            icon="i-lucide-log-out"
+            @click="handleLogout"
+          >
+            Sair
+          </UButton>
+        </div>
       </nav>
 
       <main class="flex-1 p-5 sm:p-8 max-w-6xl w-full mx-auto">

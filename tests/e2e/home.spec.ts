@@ -1,6 +1,41 @@
 import { expect, test } from '@playwright/test'
 
-test.describe('ADM-000 tela inicial (Macrocategorias)', () => {
+test.describe('ADM-000 tela inicial (Dashboard + Macrocategorias)', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => {
+      sessionStorage.setItem('serve_admin_token', 'token-admin-qa')
+      sessionStorage.setItem('serve_admin_expires_at', new Date(Date.now() + 3600_000).toISOString())
+    })
+
+    await page.route('**/me', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ id: '1', name: 'Edu', email: 'edu@servestar.com.br', admin: true })
+      })
+    })
+
+    await page.route('**/admin/categories', async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: '[]' })
+    })
+
+    await page.route('**/admin/users*', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ content: [], page: 0, size: 1, totalElements: 0, totalPages: 0 })
+      })
+    })
+
+    await page.route('**/admin/audit-log*', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ content: [], page: 0, size: 5, totalElements: 0, totalPages: 0 })
+      })
+    })
+  })
+
   test('exibe estados de carregando e sucesso', async ({ page }) => {
     await page.route('**/admin/macro-categories', async (route) => {
       await new Promise(resolve => setTimeout(resolve, 250))

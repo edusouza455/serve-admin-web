@@ -21,7 +21,7 @@ Fonte única do andamento do painel administrativo. Atualizado ao fim de cada ca
 | Card | Escopo | Status |
 | --- | --- | --- |
 | **ADM-000** | Base do painel (Nuxt 4 estático, `@nuxt/ui`, tokens `+SERVE`, `contract:types`, `useAdminApi`, `useAdminSession`, Vitest + Playwright) | ✅ Pronto (PR #1) |
-| **ADM-001** | Login de admin (contas separadas, sessão 8h, `/login`) | ⬜ A fazer |
+| **ADM-001** | Login de admin (contas separadas, sessão 8h, `/login`) | 🟣 Em QA |
 | **ADM-002** | Lista de profissões | ⬜ A fazer |
 | **ADM-003** | Criar, editar, congelar e apagar profissão | ⬜ A fazer |
 | **ADM-004** | Usuários: lista e detalhe | ⬜ A fazer |
@@ -74,7 +74,7 @@ Extraído de `serve-mobile-app/lib/core/theme/app_colors.dart` e `app_theme.dart
 **Tipo:** feat · **Tamanho:** P
 **Objetivo:** autenticar administradores (`POST /auth/login` + `GET /me`) garantindo `user.admin === true`, sessão de 8 horas e página `/login`.
 **Depende de:** `ADM-000`
-**Status:** ⬜ A fazer
+**Status:** 🟣 Em QA
 
 ### ADM-002 — Lista de profissões
 **Tipo:** feat · **Tamanho:** P
