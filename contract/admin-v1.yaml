@@ -1,0 +1,660 @@
+openapi: 3.0.3
+info:
+  title: SERVE+ Admin API
+  version: 1.0.0
+  description: |
+    Contrato do painel admin, fase 1: login, profissões, usuários e histórico.
+    É a fonte da verdade até o back-end existir. Mudança só com aprovação do Edu.
+
+    - Dinheiro é número JSON com até 2 casas (150.00 pode chegar como 150 ou 150.0).
+    - Datas são ISO 8601 em UTC. A tela mostra no fuso America/Boa_Vista.
+    - Paginação começa em page=0.
+    - A mensagem mostrada ao usuário é a `message` da resposta de erro.
+    - `fieldErrors` é um objeto campo → mensagem, só em erro de validação.
+  license: { name: Proprietary, url: https://servestar.com.br }
+servers:
+  - url: https://api.servestar.com.br/api/v1
+  - url: http://127.0.0.1:4010
+    description: Mock local (Prism)
+security:
+  - bearerAuth: []
+tags:
+  - { name: Sessão, description: Login e usuário logado }
+  - { name: Profissões, description: Catálogo e faixa de preço }
+  - { name: Usuários, description: Clientes e prestadores }
+  - { name: Histórico, description: Ações feitas pelos admins }
+
+paths:
+  /auth/login:
+    post:
+      tags: [Sessão]
+      operationId: login
+      summary: Entrar
+      description: Rota que já existe no app. O painel só segue se `user.admin` for true.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LoginRequest' }
+      responses:
+        '200':
+          description: Sessão criada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuthResponse' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /me:
+    get:
+      tags: [Sessão]
+      operationId: getMe
+      summary: Usuário logado
+      responses:
+        '200':
+          description: Dados do usuário do token
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Me' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /admin/macro-categories:
+    get:
+      tags: [Profissões]
+      operationId: listMacroCategories
+      summary: Grupos de profissões
+      responses:
+        '200':
+          description: Todos os grupos, na ordem de exibição
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/MacroCategory' }
+              example:
+                - { code: EVENTOS, displayName: Eventos }
+                - { code: CASA, displayName: Casa }
+                - { code: LIMPEZA, displayName: Limpeza }
+                - { code: BEM_ESTAR, displayName: Saúde e Bem-estar }
+                - { code: AULAS, displayName: Aulas }
+                - { code: TECNOLOGIA, displayName: Tecnologia }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /admin/categories:
+    get:
+      tags: [Profissões]
+      operationId: listCategories
+      summary: Todas as profissões, inclusive as congeladas
+      description: Sem paginação. Ordenada como no app. Busca e filtro são feitos na tela.
+      responses:
+        '200':
+          description: Lista completa
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/AdminCategory' }
+              example:
+                - { code: GARCOM, displayName: Garçom, macroCategory: { code: EVENTOS, displayName: Eventos }, minPrice: 100, suggestedPrice: 200, maxPrice: 800, requiresCertificate: false, active: true, highlightOrder: 1, openRequestsCount: 3, providersCount: 12, deletable: false, version: 4 }
+                - { code: ELETRICISTA, displayName: Eletricista, macroCategory: { code: CASA, displayName: Casa }, minPrice: 100, suggestedPrice: 150, maxPrice: 1500, requiresCertificate: true, active: true, highlightOrder: null, openRequestsCount: 0, providersCount: 2, deletable: false, version: 0 }
+                - { code: DJ, displayName: DJ, macroCategory: { code: EVENTOS, displayName: Eventos }, minPrice: 200.5, suggestedPrice: 400, maxPrice: 3000, requiresCertificate: false, active: false, highlightOrder: null, openRequestsCount: 0, providersCount: 0, deletable: true, version: 0 }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [Profissões]
+      operationId: createCategory
+      summary: Criar profissão
+      description: Nasce congelada (`active` false). O admin confere e ativa.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateCategoryRequest' }
+      responses:
+        '201':
+          description: Criada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminCategory' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409':
+          description: CATEGORY_CODE_TAKEN ou CATEGORY_NAME_TAKEN
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApiError' }
+              example: { timestamp: '2026-12-31T12:00:00Z', status: 409, error: Conflict, code: CATEGORY_CODE_TAKEN, message: Já existe uma profissão com este código., path: /api/v1/admin/categories, traceId: 3f9c1a }
+
+  /admin/categories/{code}:
+    parameters:
+      - { $ref: '#/components/parameters/CategoryCode' }
+    get:
+      tags: [Profissões]
+      operationId: getCategory
+      summary: Uma profissão
+      responses:
+        '200':
+          description: Profissão
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminCategory' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Profissões]
+      operationId: updateCategory
+      summary: Editar, congelar ou ativar
+      description: Envia só o que mudou, mais `version`. Congelar é `active` false; pedidos abertos continuam.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateCategoryRequest' }
+      responses:
+        '200':
+          description: Estado atual
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminCategory' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: STALE_VERSION (outra pessoa alterou antes) ou CATEGORY_NAME_TAKEN
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApiError' }
+              example: { timestamp: '2026-12-31T12:00:00Z', status: 409, error: Conflict, code: STALE_VERSION, message: Esta profissão foi alterada por outra pessoa. Recarregue antes de salvar., path: /api/v1/admin/categories/GARCOM, traceId: 3f9c1a }
+    delete:
+      tags: [Profissões]
+      operationId: deleteCategory
+      summary: Apagar profissão que nunca foi usada
+      description: Com qualquer prestador, pedido ou certificado ligado a ela, só dá para congelar.
+      responses:
+        '204': { description: Apagada }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: CATEGORY_IN_USE
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApiError' }
+              example: { timestamp: '2026-12-31T12:00:00Z', status: 409, error: Conflict, code: CATEGORY_IN_USE, message: Esta profissão já foi usada e só pode ser congelada., path: /api/v1/admin/categories/GARCOM, traceId: 3f9c1a }
+
+  /admin/users:
+    get:
+      tags: [Usuários]
+      operationId: listUsers
+      summary: Buscar usuários
+      description: Mais novos primeiro. Busca sem diferenciar acento nem maiúscula, por nome, e-mail ou telefone.
+      parameters:
+        - { name: q, in: query, description: De 2 a 100 caracteres, schema: { type: string, minLength: 2, maxLength: 100 } }
+        - { name: type, in: query, schema: { $ref: '#/components/schemas/AccountType' } }
+        - { name: status, in: query, schema: { $ref: '#/components/schemas/AccountStatus' } }
+        - { name: providerStatus, in: query, schema: { $ref: '#/components/schemas/ProviderStatus' } }
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/Size' }
+      responses:
+        '200':
+          description: Página de usuários
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AdminUserPage' }
+              example:
+                content:
+                  - { id: a0000000-0000-4000-8000-000000000001, name: Ana Exemplo, email: ana@example.com, phone: '5595991110001', type: CLIENT, status: ACTIVE, providerStatus: null, createdAt: '2026-12-20T14:00:00Z' }
+                  - { id: a0000000-0000-4000-8000-000000000002, name: Beto Modelo, email: beto@example.com, phone: null, type: PROVIDER, status: SUSPENDED, providerStatus: APPROVED, createdAt: '2026-12-18T10:30:00Z' }
+                page: 0
+                size: 20
+                totalElements: 2
+                totalPages: 1
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [Usuários]
+      operationId: createUser
+      summary: Criar conta com senha provisória
+      description: |
+        A senha provisória aparece só nesta resposta e nunca mais. Não guardar em log, storage ou URL.
+        No primeiro acesso, o app obriga a trocar. Prestador nasce em DRAFT: criar não aprova.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CreateUserRequest' }
+      responses:
+        '201':
+          description: Conta criada
+          headers:
+            Cache-Control: { schema: { type: string, example: no-store } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CreatedUser' }
+              example: { user: { id: a0000000-0000-4000-8000-000000000005, name: Carla Teste, email: carla@example.com, phone: '5595991110003', admin: false, type: CLIENT, status: ACTIVE, createdAt: '2026-12-31T12:00:00Z', activeBookingsCount: 0, mustChangePassword: true, suspension: null, provider: null, version: 0 }, temporaryPassword: exemplo-1234 }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/ContactTaken' }
+        '422':
+          description: CATEGORY_NOT_AVAILABLE
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApiError' }
+
+  /admin/users/{id}:
+    parameters:
+      - { $ref: '#/components/parameters/UserId' }
+    get:
+      tags: [Usuários]
+      operationId: getUser
+      summary: Detalhe da conta
+      responses:
+        '200': { $ref: '#/components/responses/UserDetail' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Usuários]
+      operationId: updateUser
+      summary: Editar nome, telefone e e-mail
+      description: Envia só o que mudou, mais `version`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UpdateUserRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/UserDetail' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/ContactTaken' }
+
+  /admin/users/{id}/suspend:
+    parameters:
+      - { $ref: '#/components/parameters/UserId' }
+    post:
+      tags: [Usuários]
+      operationId: suspendUser
+      summary: Suspender
+      description: |
+        Serviços já marcados continuam: a pessoa só consegue ver, conversar e concluir esses serviços.
+        Repetir em conta já suspensa devolve 200 sem mudar o motivo original.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SuspendUserRequest' }
+      responses:
+        '200': { $ref: '#/components/responses/UserDetail' }
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422':
+          description: CANNOT_SUSPEND_SELF ou CANNOT_SUSPEND_ADMIN
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ApiError' }
+              example: { timestamp: '2026-12-31T12:00:00Z', status: 422, error: Unprocessable Content, code: CANNOT_SUSPEND_ADMIN, message: Não é possível suspender uma conta de admin., path: /api/v1/admin/users/a0/suspend, traceId: 3f9c1a }
+
+  /admin/users/{id}/reactivate:
+    parameters:
+      - { $ref: '#/components/parameters/UserId' }
+    post:
+      tags: [Usuários]
+      operationId: reactivateUser
+      summary: Reativar
+      description: Idempotente. Não aprova prestador nem muda o status do cadastro dele.
+      responses:
+        '200': { $ref: '#/components/responses/UserDetail' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /admin/audit-log:
+    get:
+      tags: [Histórico]
+      operationId: listAuditLog
+      summary: Quem mudou o quê
+      description: Mais recente primeiro. `targetId` exige `targetType`.
+      parameters:
+        - { name: targetType, in: query, schema: { $ref: '#/components/schemas/AuditTargetType' } }
+        - { name: targetId, in: query, description: Código da profissão ou id do usuário, schema: { type: string, maxLength: 50 } }
+        - { $ref: '#/components/parameters/Page' }
+        - { $ref: '#/components/parameters/Size' }
+      responses:
+        '200':
+          description: Página do histórico
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AuditPage' }
+              example:
+                content:
+                  - { id: b0000000-0000-4000-8000-000000000001, createdAt: '2026-12-31T12:00:00Z', actorName: Admin Exemplo, action: CATEGORY_UPDATED, targetType: CATEGORY, targetId: GARCOM, targetLabel: Garçom, reason: null, changes: [ { field: minPrice, from: '100.00', to: '120.00' } ] }
+                page: 0
+                size: 20
+                totalElements: 1
+                totalPages: 1
+        '400': { $ref: '#/components/responses/ValidationError' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
+
+  parameters:
+    CategoryCode: { name: code, in: path, required: true, schema: { type: string, example: GARCOM } }
+    UserId: { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+    Page: { name: page, in: query, schema: { type: integer, minimum: 0, default: 0 } }
+    Size: { name: size, in: query, schema: { type: integer, minimum: 1, maximum: 50, default: 20 } }
+
+  responses:
+    UserDetail:
+      description: Estado atual da conta
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/AdminUserDetail' }
+          examples:
+            prestador:
+              value: { id: a0000000-0000-4000-8000-000000000003, name: Davi Modelo, email: davi@example.com, phone: '5595991110004', admin: false, type: PROVIDER, status: ACTIVE, createdAt: '2026-12-18T10:30:00Z', activeBookingsCount: 2, mustChangePassword: false, suspension: null, provider: { status: APPROVED, categories: [ { code: GARCOM, displayName: Garçom, status: ENABLED }, { code: ELETRICISTA, displayName: Eletricista, status: PENDING } ], ratingAvg: 4.8, ratingCount: 36, completedCount: 41 }, version: 1 }
+            cliente:
+              value: { id: a0000000-0000-4000-8000-000000000001, name: Ana Exemplo, email: ana@example.com, phone: '5595991110001', admin: false, type: CLIENT, status: ACTIVE, createdAt: '2026-12-20T14:00:00Z', activeBookingsCount: 0, mustChangePassword: false, suspension: null, provider: null, version: 0 }
+            suspenso:
+              value: { id: a0000000-0000-4000-8000-000000000002, name: Beto Modelo, email: beto@example.com, phone: null, admin: false, type: PROVIDER, status: SUSPENDED, createdAt: '2026-12-18T10:30:00Z', activeBookingsCount: 1, mustChangePassword: false, suspension: { reason: Reclamações repetidas de clientes, suspendedAt: '2026-12-30T15:00:00Z', suspendedByName: Admin Exemplo }, provider: { status: APPROVED, categories: [ { code: GARCOM, displayName: Garçom, status: ENABLED } ], ratingAvg: null, ratingCount: 0, completedCount: 3 }, version: 2 }
+    ValidationError:
+      description: VALIDATION_ERROR ou MALFORMED_REQUEST
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ApiError' }
+          example: { timestamp: '2026-12-31T12:00:00Z', status: 400, error: Bad Request, code: VALIDATION_ERROR, message: Erro de validação nos campos enviados., path: /api/v1/admin/categories, traceId: 3f9c1a, fieldErrors: { minPrice: O piso não pode ser maior que o valor sugerido. } }
+    Unauthorized:
+      description: UNAUTHORIZED, TOKEN_EXPIRED ou, no login, INVALID_CREDENTIALS
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ApiError' }
+          example: { timestamp: '2026-12-31T12:00:00Z', status: 401, error: Unauthorized, code: TOKEN_EXPIRED, message: Sua sessão expirou. Faça login novamente., path: /api/v1/admin/users, traceId: 3f9c1a }
+    Forbidden:
+      description: FORBIDDEN, a conta não é de admin
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ApiError' }
+          example: { timestamp: '2026-12-31T12:00:00Z', status: 403, error: Forbidden, code: FORBIDDEN, message: Você não tem permissão para realizar esta operação., path: /api/v1/admin/users, traceId: 3f9c1a }
+    NotFound:
+      description: NOT_FOUND
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ApiError' }
+          example: { timestamp: '2026-12-31T12:00:00Z', status: 404, error: Not Found, code: NOT_FOUND, message: Recurso não encontrado., path: /api/v1/admin/users/a0, traceId: 3f9c1a }
+    ContactTaken:
+      description: EMAIL_ALREADY_REGISTERED, PHONE_ALREADY_REGISTERED ou STALE_VERSION
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ApiError' }
+          example: { timestamp: '2026-12-31T12:00:00Z', status: 409, error: Conflict, code: EMAIL_ALREADY_REGISTERED, message: Este e-mail já está cadastrado., path: /api/v1/admin/users, traceId: 3f9c1a }
+    TooManyRequests:
+      description: TOO_MANY_LOGIN_ATTEMPTS
+      headers:
+        Retry-After: { schema: { type: integer }, description: Segundos }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/ApiError' }
+          example: { timestamp: '2026-12-31T12:00:00Z', status: 429, error: Too Many Requests, code: TOO_MANY_LOGIN_ATTEMPTS, message: Muitas tentativas. Tente novamente em alguns minutos., path: /api/v1/auth/login, traceId: 3f9c1a }
+
+  schemas:
+    Money: { type: number, description: Até 2 casas decimais, minimum: 0.01, maximum: 10000, example: 150 }
+    AccountType:
+      type: string
+      enum: [CLIENT, PROVIDER]
+      description: Todo prestador também pode contratar. PROVIDER quer dizer que tem perfil de prestador.
+    AccountStatus: { type: string, enum: [ACTIVE, SUSPENDED] }
+    ProviderStatus: { type: string, enum: [DRAFT, PENDING_REVIEW, APPROVED, REJECTED, SUSPENDED] }
+    ProviderCategoryStatus: { type: string, enum: [PENDING, ENABLED, REJECTED] }
+    AuditTargetType: { type: string, enum: [CATEGORY, USER] }
+
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, maxLength: 255, example: admin@example.com }
+        password: { type: string, format: password, maxLength: 128 }
+    AuthResponse:
+      type: object
+      required: [accessToken, tokenType, expiresAt, user]
+      properties:
+        accessToken: { type: string, example: token-de-exemplo }
+        tokenType: { type: string, example: Bearer }
+        expiresAt: { type: string, format: date-time, example: '2030-01-01T00:00:00Z' }
+        user: { $ref: '#/components/schemas/Me' }
+    Me:
+      type: object
+      description: A API devolve outros campos, que o painel ignora.
+      required: [id, name, email, admin]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string, example: Admin Exemplo }
+        email: { type: string, example: admin@example.com }
+        admin: { type: boolean, example: true }
+
+    MacroCategory:
+      type: object
+      required: [code, displayName]
+      properties:
+        code: { type: string, example: EVENTOS }
+        displayName: { type: string, example: Eventos }
+    AdminCategory:
+      type: object
+      required: [code, displayName, macroCategory, minPrice, suggestedPrice, maxPrice, requiresCertificate, active, highlightOrder, openRequestsCount, providersCount, deletable, version]
+      properties:
+        code: { type: string, example: GARCOM }
+        displayName: { type: string, example: Garçom }
+        macroCategory: { $ref: '#/components/schemas/MacroCategory' }
+        minPrice: { $ref: '#/components/schemas/Money' }
+        suggestedPrice: { $ref: '#/components/schemas/Money' }
+        maxPrice: { $ref: '#/components/schemas/Money' }
+        requiresCertificate: { type: boolean, example: false }
+        active: { type: boolean, description: false = congelada, example: true }
+        highlightOrder: { type: integer, minimum: 1, maximum: 7, nullable: true, description: Posição no destaque do app, example: 1 }
+        openRequestsCount: { type: integer, example: 3 }
+        providersCount: { type: integer, example: 12 }
+        deletable: { type: boolean, description: true se nunca foi usada, example: false }
+        version: { type: integer, example: 4 }
+    CreateCategoryRequest:
+      type: object
+      description: Regra de faixa — piso ≤ sugerido ≤ máximo ≤ 10.000.
+      required: [code, displayName, macroCategoryCode, minPrice, suggestedPrice, maxPrice, requiresCertificate]
+      properties:
+        code: { type: string, pattern: '^[A-Z][A-Z0-9_]{2,39}$', description: Único e nunca muda, example: SONOPLASTA }
+        displayName: { type: string, minLength: 2, maxLength: 60, example: Sonoplasta }
+        macroCategoryCode: { type: string, example: EVENTOS }
+        minPrice: { $ref: '#/components/schemas/Money' }
+        suggestedPrice: { $ref: '#/components/schemas/Money' }
+        maxPrice: { $ref: '#/components/schemas/Money' }
+        requiresCertificate: { type: boolean, example: false }
+    UpdateCategoryRequest:
+      type: object
+      description: Ausente = não muda. `highlightOrder` null tira do destaque. O código não é editável.
+      required: [version]
+      properties:
+        version: { type: integer, example: 4 }
+        displayName: { type: string, minLength: 2, maxLength: 60 }
+        macroCategoryCode: { type: string }
+        minPrice: { $ref: '#/components/schemas/Money' }
+        suggestedPrice: { $ref: '#/components/schemas/Money' }
+        maxPrice: { $ref: '#/components/schemas/Money' }
+        requiresCertificate: { type: boolean }
+        active: { type: boolean }
+        highlightOrder: { type: integer, minimum: 1, maximum: 7, nullable: true }
+
+    AdminUserListItem:
+      type: object
+      required: [id, name, email, phone, type, status, providerStatus, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string, example: Ana Exemplo }
+        email: { type: string, example: ana@example.com }
+        phone: { type: string, nullable: true, description: Só números com DDI, example: '5595991110001' }
+        type: { $ref: '#/components/schemas/AccountType' }
+        status: { $ref: '#/components/schemas/AccountStatus' }
+        providerStatus:
+          type: string
+          nullable: true
+          enum: [DRAFT, PENDING_REVIEW, APPROVED, REJECTED, SUSPENDED, null]
+        createdAt: { type: string, format: date-time }
+    AdminUserPage:
+      type: object
+      required: [content, page, size, totalElements, totalPages]
+      properties:
+        content: { type: array, items: { $ref: '#/components/schemas/AdminUserListItem' } }
+        page: { type: integer }
+        size: { type: integer }
+        totalElements: { type: integer }
+        totalPages: { type: integer }
+    Suspension:
+      type: object
+      nullable: true
+      required: [reason, suspendedAt, suspendedByName]
+      properties:
+        reason: { type: string, example: Reclamações repetidas de clientes }
+        suspendedAt: { type: string, format: date-time }
+        suspendedByName: { type: string, example: Admin Exemplo }
+    AdminProvider:
+      type: object
+      nullable: true
+      required: [status, categories, ratingAvg, ratingCount, completedCount]
+      properties:
+        status: { $ref: '#/components/schemas/ProviderStatus' }
+        categories:
+          type: array
+          items:
+            type: object
+            required: [code, displayName, status]
+            properties:
+              code: { type: string, example: GARCOM }
+              displayName: { type: string, example: Garçom }
+              status: { $ref: '#/components/schemas/ProviderCategoryStatus' }
+        ratingAvg: { type: number, nullable: true, example: 4.8 }
+        ratingCount: { type: integer, example: 36 }
+        completedCount: { type: integer, example: 41 }
+    AdminUserDetail:
+      type: object
+      description: Sem CPF, documento, saldo ou senha.
+      required: [id, name, email, phone, admin, type, status, createdAt, activeBookingsCount, mustChangePassword, suspension, provider, version]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string, example: Beto Modelo }
+        email: { type: string, example: beto@example.com }
+        phone: { type: string, nullable: true, example: '5595991110002' }
+        admin: { type: boolean, example: false }
+        type: { $ref: '#/components/schemas/AccountType' }
+        status: { $ref: '#/components/schemas/AccountStatus' }
+        createdAt: { type: string, format: date-time }
+        activeBookingsCount: { type: integer, description: Serviços marcados ou em andamento, example: 2 }
+        mustChangePassword: { type: boolean, description: true até trocar a senha provisória, example: false }
+        suspension: { $ref: '#/components/schemas/Suspension' }
+        provider: { $ref: '#/components/schemas/AdminProvider' }
+        version: { type: integer, example: 1 }
+    PaymentMethods:
+      type: object
+      description: Pelo menos uma verdadeira.
+      required: [cash, pix, card]
+      properties:
+        cash: { type: boolean, example: true }
+        pix: { type: boolean, example: true }
+        card: { type: boolean, example: false }
+    CreateUserRequest:
+      type: object
+      required: [name, email, phone, accountType]
+      properties:
+        name: { type: string, minLength: 2, maxLength: 120, example: Carla Teste }
+        email: { type: string, format: email, maxLength: 255, example: carla@example.com }
+        phone: { type: string, description: Com ou sem máscara, example: (95) 99111-0003 }
+        accountType: { $ref: '#/components/schemas/AccountType' }
+        provider:
+          type: object
+          description: Obrigatório para PROVIDER e proibido para CLIENT.
+          required: [categoryCode, paymentMethods]
+          properties:
+            categoryCode: { type: string, example: GARCOM }
+            paymentMethods: { $ref: '#/components/schemas/PaymentMethods' }
+    CreatedUser:
+      type: object
+      required: [user, temporaryPassword]
+      properties:
+        user: { $ref: '#/components/schemas/AdminUserDetail' }
+        temporaryPassword: { type: string, example: exemplo-1234 }
+    UpdateUserRequest:
+      type: object
+      description: Ausente = não muda.
+      required: [version]
+      properties:
+        version: { type: integer, example: 1 }
+        name: { type: string, minLength: 2, maxLength: 120 }
+        email: { type: string, format: email, maxLength: 255 }
+        phone: { type: string }
+    SuspendUserRequest:
+      type: object
+      required: [reason]
+      properties:
+        reason: { type: string, minLength: 5, maxLength: 500, example: Reclamações repetidas de clientes }
+
+    AuditAction:
+      type: string
+      enum: [CATEGORY_CREATED, CATEGORY_UPDATED, CATEGORY_DELETED, USER_CREATED, USER_UPDATED, USER_SUSPENDED, USER_REACTIVATED]
+    AuditChange:
+      type: object
+      description: Valores já em texto. Null = vazio.
+      required: [field, from, to]
+      properties:
+        field: { type: string, example: minPrice }
+        from: { type: string, nullable: true, example: '100.00' }
+        to: { type: string, nullable: true, example: '120.00' }
+    AuditEntry:
+      type: object
+      required: [id, createdAt, actorName, action, targetType, targetId, targetLabel, reason, changes]
+      properties:
+        id: { type: string, format: uuid }
+        createdAt: { type: string, format: date-time }
+        actorName: { type: string, example: Admin Exemplo }
+        action: { $ref: '#/components/schemas/AuditAction' }
+        targetType: { $ref: '#/components/schemas/AuditTargetType' }
+        targetId: { type: string, example: GARCOM }
+        targetLabel: { type: string, example: Garçom }
+        reason: { type: string, nullable: true }
+        changes: { type: array, items: { $ref: '#/components/schemas/AuditChange' } }
+    AuditPage:
+      type: object
+      required: [content, page, size, totalElements, totalPages]
+      properties:
+        content: { type: array, items: { $ref: '#/components/schemas/AuditEntry' } }
+        page: { type: integer }
+        size: { type: integer }
+        totalElements: { type: integer }
+        totalPages: { type: integer }
+
+    ApiError:
+      type: object
+      required: [timestamp, status, error, code, message, path, traceId]
+      properties:
+        timestamp: { type: string, format: date-time }
+        status: { type: integer, example: 422 }
+        error: { type: string, example: Unprocessable Content }
+        code: { type: string, example: BUSINESS_RULE }
+        message: { type: string, example: A operação viola uma regra de negócio. }
+        path: { type: string, example: /api/v1/admin/users }
+        traceId: { type: string, example: 3f9c1a }
+        fieldErrors:
+          type: object
+          additionalProperties: { type: string }
+        details:
+          type: object
+          additionalProperties: true
